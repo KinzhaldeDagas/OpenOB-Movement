@@ -1,0 +1,13 @@
+# Build artifacts and temporary packaging artifacts
+**/build/
+**/.vs/
+release/
+*.vcxproj.user
+*.suo
+*.user
+*.pdb
+*.ilk
+*.obj
+*.idb
+*.exp
+*.lib

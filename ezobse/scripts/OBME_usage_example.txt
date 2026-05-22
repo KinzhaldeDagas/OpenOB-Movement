@@ -1,0 +1,35 @@
+; Example OBME/custom-script usage sketch.
+; Exact syntax depends on the OBME effect/script setup and final OBSE command binding.
+
+scn OpenOBMovementWalkEffectScript
+
+ref target
+float magnitude
+float walkScale
+float runScale
+float jumpHeightScale
+float jumpImpulseCap
+int sourceId
+
+begin ScriptEffectStart
+    set target to GetSelf
+    set magnitude to 1.0
+    ; Scale Oblivion's already skill-scaled walk/run desired speed.
+    set walkScale to 0.55
+    set runScale to 0.70
+    set jumpHeightScale to 0.65
+    set jumpImpulseCap to 0.0
+    set sourceId to 0x2001
+    SetGroundedSpeedScaleDiscipline target magnitude walkScale runScale 0 sourceId
+    SetJumpDiscipline target magnitude jumpHeightScale jumpImpulseCap 0 sourceId
+end
+
+begin ScriptEffectUpdate
+    SetGroundedSpeedScaleDiscipline target magnitude walkScale runScale 0 sourceId
+    SetJumpDiscipline target magnitude jumpHeightScale jumpImpulseCap 0 sourceId
+end
+
+begin ScriptEffectFinish
+    ClearGroundedWalkDiscipline target sourceId
+    ClearJumpDiscipline target sourceId
+end
