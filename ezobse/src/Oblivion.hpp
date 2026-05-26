@@ -155,6 +155,7 @@ float actorValueFloat(Actor* actor, UInt32 actorValue);
 float actorCurrentEncumbrance(Actor* actor);
 float actorNormalizedEncumbrance(Actor* actor);
 bool actorIsCreature(Actor* actor);
+bool actorCreatureSpeedAffectsMovement(Actor* actor);
 bool actorIsSneaking(Actor* actor);
 UInt32 actorMovementFlags(Actor* actor);
 float actorVanillaMovementSpeed(Actor* actor);

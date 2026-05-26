@@ -29,6 +29,7 @@ bool g_loggedAutoPlayerJump = false;
 bool g_loggedAutoActorSpeed = false;
 bool g_loggedAutoActorJump = false;
 bool g_loggedRealLifeSpeed = false;
+bool g_loggedRealLifeCreatureSpeedSkip = false;
 bool g_loggedGroundedAdjust = false;
 bool g_loggedGroundedVelocityAdjust = false;
 bool g_loggedGroundSupportSnapshot = false;
@@ -539,18 +540,21 @@ void mergeAutoConfig(tes::Actor* actor, EffectiveDisciplines& effective)
 
     const bool isPlayer = tes::isPlayerActor(actor);
     const RuntimeConfig& config = runtimeConfig();
+    const bool actorSpeedEnabled = tes::actorCreatureSpeedAffectsMovement(actor);
     if (config.realLifeSpeed) {
         effective = EffectiveDisciplines{};
 
-        GroundedWalkSource movement;
-        movement.sourceId = kRealLifeSourceId;
-        movement.magnitude = 1.0f;
-        movement.walkDesiredSpeed = kRealLifeWalkDesiredSpeed;
-        movement.runDesiredSpeed = kRealLifeRunDesiredSpeed;
-        movement.walkScale = 1.0f;
-        movement.runScale = 1.0f;
-        movement.realLifeSpeed = true;
-        mergeGroundedWalkSource(effective.groundedWalk, movement);
+        if (actorSpeedEnabled) {
+            GroundedWalkSource movement;
+            movement.sourceId = kRealLifeSourceId;
+            movement.magnitude = 1.0f;
+            movement.walkDesiredSpeed = kRealLifeWalkDesiredSpeed;
+            movement.runDesiredSpeed = kRealLifeRunDesiredSpeed;
+            movement.walkScale = 1.0f;
+            movement.runScale = 1.0f;
+            movement.realLifeSpeed = true;
+            mergeGroundedWalkSource(effective.groundedWalk, movement);
+        }
 
         JumpSource jump;
         jump.sourceId = kRealLifeSourceId;
@@ -560,7 +564,11 @@ void mergeAutoConfig(tes::Actor* actor, EffectiveDisciplines& effective)
         mergeJumpSource(effective.jump, jump);
 
         if (config.debugLogAutoSources) {
-            logOnce(g_loggedRealLifeSpeed, "real life movement override active");
+            if (actorSpeedEnabled) {
+                logOnce(g_loggedRealLifeSpeed, "real life movement override active");
+            } else {
+                logOnce(g_loggedRealLifeCreatureSpeedSkip, "real life movement override skipped by creature speed config");
+            }
         }
         return;
     }
@@ -592,7 +600,7 @@ void mergeAutoConfig(tes::Actor* actor, EffectiveDisciplines& effective)
         }
     }
 
-    if (!isPlayer && config.actorAutoSpeed) {
+    if (!isPlayer && config.actorAutoSpeed && actorSpeedEnabled) {
         GroundedWalkSource source;
         source.sourceId = kAutoActorSourceId;
         source.magnitude = 1.0f;

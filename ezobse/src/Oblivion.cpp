@@ -1,8 +1,10 @@
 #include "Oblivion.hpp"
 
 #include "Addresses.hpp"
+#include "RuntimeConfig.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace legstuff::tes {
@@ -26,6 +28,8 @@ using ControllerContextFn = void* (__thiscall*)(BhkCharacterController*);
 using PlayerGetAnimDataFn = ActorAnimData* (__thiscall*)(Actor*, char);
 using ActorValueFn = SInt32(__thiscall*)(Actor*, UInt32);
 using ActorValueFloatFn = float(__thiscall*)(Actor*, UInt32);
+using GetBaseFormFn = void* (__thiscall*)(void*);
+using GetEditorNameFn = const char* (__thiscall*)(void*);
 
 constexpr UInt32 kActorValueSpeed = 4;
 constexpr UInt32 kActorValueEncumbrance = 11;
@@ -41,6 +45,15 @@ constexpr float kOpenMWBaseRunMultiplier = 1.75f;
 constexpr float kOpenMWStrafeMultiplier = 0.75f;
 constexpr float kOpenMWSwimRunBase = 0.5f;
 constexpr float kOpenMWSwimRunAthleticsMult = 0.1f;
+constexpr std::size_t kTESObjectREFRGetBaseFormVtableOffset = 0x170;
+constexpr std::size_t kTESFormGetEditorNameVtableOffset = 0xD4;
+
+enum class CreatureSpeedGroup {
+    Other,
+    Wolf,
+    Deer,
+    Horse,
+};
 
 bool callBoolNoArg(void* object, std::size_t vtblOffset)
 {
@@ -116,6 +129,68 @@ bool actorIsOpenMWStrafing(UInt32 flags)
     const bool side = (flags & (kMoveFlag_Left | kMoveFlag_Right)) != 0;
     const bool forwardBack = (flags & (kMoveFlag_Forward | kMoveFlag_Backward)) != 0;
     return side && !forwardBack;
+}
+
+bool asciiContainsIgnoreCase(const char* text, const char* needle)
+{
+    if (!text || !needle || !needle[0]) {
+        return false;
+    }
+
+    for (const char* start = text; *start; ++start) {
+        const char* a = start;
+        const char* b = needle;
+        while (*a && *b) {
+            const auto ca = static_cast<unsigned char>(*a);
+            const auto cb = static_cast<unsigned char>(*b);
+            if (std::tolower(ca) != std::tolower(cb)) {
+                break;
+            }
+            ++a;
+            ++b;
+        }
+        if (!*b) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void* actorBaseForm(Actor* actor)
+{
+    if (!actor) {
+        return nullptr;
+    }
+    return vfunc<GetBaseFormFn>(actor, kTESObjectREFRGetBaseFormVtableOffset)(actor);
+}
+
+const char* formEditorName(void* form)
+{
+    if (!form) {
+        return nullptr;
+    }
+    return vfunc<GetEditorNameFn>(form, kTESFormGetEditorNameVtableOffset)(form);
+}
+
+CreatureSpeedGroup creatureSpeedGroup(Actor* actor)
+{
+    const char* editorName = formEditorName(actorBaseForm(actor));
+    if (!editorName || !editorName[0]) {
+        return CreatureSpeedGroup::Other;
+    }
+
+    if (asciiContainsIgnoreCase(editorName, "wolf")) {
+        return CreatureSpeedGroup::Wolf;
+    }
+    if (asciiContainsIgnoreCase(editorName, "deer")) {
+        return CreatureSpeedGroup::Deer;
+    }
+    if (asciiContainsIgnoreCase(editorName, "horse")) {
+        return CreatureSpeedGroup::Horse;
+    }
+
+    return CreatureSpeedGroup::Other;
 }
 
 } // namespace
@@ -434,6 +509,30 @@ bool actorIsCreature(Actor* actor)
     return fn(actor);
 }
 
+bool actorCreatureSpeedAffectsMovement(Actor* actor)
+{
+    if (!actor || !actorIsCreature(actor)) {
+        return true;
+    }
+
+    const RuntimeConfig& config = legstuff::runtimeConfig();
+    if (!config.creatureSpeedEnabled) {
+        return false;
+    }
+
+    switch (creatureSpeedGroup(actor)) {
+    case CreatureSpeedGroup::Wolf:
+        return config.wolfSpeedAffectsMovement;
+    case CreatureSpeedGroup::Deer:
+        return config.deerSpeedAffectsMovement;
+    case CreatureSpeedGroup::Horse:
+        return config.horseSpeedAffectsMovement;
+    case CreatureSpeedGroup::Other:
+    default:
+        return true;
+    }
+}
+
 bool actorIsSneaking(Actor* actor)
 {
     const UInt32 flags = actorMovementFlags(actor);
@@ -472,6 +571,11 @@ float actorOpenMWGroundMovementSpeed(Actor* actor, GroundMovementMode mode)
         return 0.0f;
     }
 
+    const bool creature = actorIsCreature(actor);
+    if (creature && !actorCreatureSpeedAffectsMovement(actor)) {
+        return actorVanillaMovementSpeed(actor);
+    }
+
     const float speedValue = std::max(0.0f, static_cast<float>(actorValue(actor, kActorValueSpeed)));
     const float normalizedEncumbrance = actorNormalizedEncumbrance(actor);
     if (std::isfinite(normalizedEncumbrance) && normalizedEncumbrance > 1.0f) {
@@ -484,7 +588,7 @@ float actorOpenMWGroundMovementSpeed(Actor* actor, GroundMovementMode mode)
     const bool sneaking = actorIsSneaking(actor);
     float movementSpeed = 0.0f;
 
-    if (actorIsCreature(actor)) {
+    if (creature) {
         movementSpeed = kOpenMWMinWalkSpeedCreature
             + 0.01f * speedValue * (kOpenMWMaxWalkSpeedCreature - kOpenMWMinWalkSpeedCreature);
         movementSpeed = std::max(0.0f, movementSpeed);

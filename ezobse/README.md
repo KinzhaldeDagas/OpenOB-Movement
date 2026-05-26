@@ -118,6 +118,12 @@ bAutoJump=1
 fJumpHeightScale=0.65
 fJumpImpulseCap=0.0
 
+[Creatures]
+bEnableCreatureSpeed=0
+bWolfSpeedAffectsMovement=1
+bDeerSpeedAffectsMovement=1
+bHorseSpeedAffectsMovement=1
+
 [Debug]
 bLog=1
 bLogConfig=1
@@ -135,9 +141,10 @@ TES3 NPC/creature walk, run, swim, encumbrance, sneak, and strafe formulas onto
 Oblivion's decoded `sub_5E65B0` movement-speed selector, then applies that
 ratio to the decoded controller desired vector. Scale values below `1.0` still
 reduce the already selected walk/run vector as an extra cap. `Real Life Speed=1`
-overrides the speed/jump sources for all actors and applies fixed controller
-caps of walk `14.0`, run `37.0`, swim-walk `8.0`, swim-run `14.0`, and jump
-height cap `4.5`. Command-call logging is disabled by default because
+overrides the speed/jump sources and applies fixed controller caps of walk
+`14.0`, run `37.0`, swim-walk `8.0`, swim-run `14.0`, and jump height cap
+`4.5`. The `[Creatures]` section still gates automatic creature movement speed
+under either Real Life setting. Command-call logging is disabled by default because
 effect-update scripts can call commands every frame.
 
 `bSyncAnimationSpeed` is disabled by default. IDA shows
@@ -226,13 +233,21 @@ The movement speed discipline:
   Speed/Athletics calculation;
 - supports `Real Life Speed=1`, which ignores the OpenMW/scale/absolute-cap
   movement settings and script movement/jump sources, then applies fixed
-  real-life controller caps to player, NPC, and creature movement;
+  real-life controller caps to player, NPC, and creature movement unless a
+  `[Creatures]` speed toggle excludes that creature's movement speed;
 - preserves decoded actor animation playback multipliers
   `ActorAnimData+0xBC/+0xC0` by default, avoiding the slow-motion look when
   walk/run speed is lowered;
 - still uses those decoded multipliers transiently during `0x4723A0` when
   `bScaleAnimationRootMotion=1`, so the OpenMW speed ratio also changes the
   extracted root-motion stride without slowing normal `0x476D10` playback;
+- adds a `[Creatures]` speed section. `bEnableCreatureSpeed=0` disables the
+  automatic movement-speed correction for all creature actors in both OpenMW
+  and Real Life modes. The wolf, deer, and horse toggles apply the same
+  movement-speed gate only to base forms whose editor ID contains `wolf`,
+  `deer`, or `horse`. With `Real Life Speed=1`, toggled-on creatures receive
+  the real-life movement caps; toggled-off creatures keep vanilla movement
+  speed. The real-life jump cap remains separate from these speed toggles;
 - leaves support normals, support flags, fall timer, and character state
   transitions to Oblivion's decoded OnGround/InAir/Swimming machinery, except
   for the optional post-solve velocity cap described above.

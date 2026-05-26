@@ -29,6 +29,10 @@ struct RuntimeConfig {
     bool actorAutoJump = true;
     float actorJumpHeightScale = 0.65f;
     float actorJumpImpulseCap = 0.0f;
+    bool creatureSpeedEnabled = false;
+    bool wolfSpeedAffectsMovement = true;
+    bool deerSpeedAffectsMovement = true;
+    bool horseSpeedAffectsMovement = true;
     bool debugLog = true;
     bool debugLogConfig = true;
     bool debugLogHooks = true;

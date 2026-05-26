@@ -83,7 +83,7 @@ void writeDefaultIni(const char* path)
         << "; OpenOB Movement runtime config.\n"
         << "; OpenMW speed mapping is enabled by default for player, NPCs, and creatures.\n"
         << "; Scale values below 1.0 reduce the already selected movement speed as an extra cap.\n"
-        << "; Set Real Life Speed=1 to ignore movement speed/jump settings below and use fixed real-life caps.\n"
+        << "; Set Real Life Speed=1 to use fixed real-life caps; [Creatures] still gates creature movement speed.\n"
         << "\n"
         << "[General]\n"
         << "Real Life Speed=0\n"
@@ -114,6 +114,12 @@ void writeDefaultIni(const char* path)
         << "bAutoJump=1\n"
         << "fJumpHeightScale=0.65\n"
         << "fJumpImpulseCap=0.0\n"
+        << "\n"
+        << "[Creatures]\n"
+        << "bEnableCreatureSpeed=0\n"
+        << "bWolfSpeedAffectsMovement=1\n"
+        << "bDeerSpeedAffectsMovement=1\n"
+        << "bHorseSpeedAffectsMovement=1\n"
         << "\n"
         << "[Debug]\n"
         << "bLog=1\n"
@@ -150,11 +156,11 @@ float readFloat(const char* section, const char* key, float fallback)
 
 void logConfig()
 {
-    char message[1200] = {};
+    char message[1400] = {};
     std::snprintf(
         message,
         sizeof(message),
-        "config ini=%s realLifeSpeed=%u playerAutoSpeed=%u playerOpenMW=%u playerWalkScale=%.4f playerRunScale=%.4f playerWalkDesired=%.4f playerRunDesired=%.4f postSolveClamp=%u playerSyncAnim=%u playerRootMotionScale=%u playerAutoJump=%u playerJumpScale=%.4f playerJumpCap=%.4f actorAutoSpeed=%u actorOpenMW=%u actorWalkScale=%.4f actorRunScale=%.4f actorWalkDesired=%.4f actorRunDesired=%.4f actorSyncAnim=%u actorRootMotionScale=%u actorAutoJump=%u actorJumpScale=%.4f actorJumpCap=%.4f debugConfig=%u debugHooks=%u debugAuto=%u debugAdjust=%u debugCmdReg=%u debugCmdCalls=%u",
+        "config ini=%s realLifeSpeed=%u playerAutoSpeed=%u playerOpenMW=%u playerWalkScale=%.4f playerRunScale=%.4f playerWalkDesired=%.4f playerRunDesired=%.4f postSolveClamp=%u playerSyncAnim=%u playerRootMotionScale=%u playerAutoJump=%u playerJumpScale=%.4f playerJumpCap=%.4f actorAutoSpeed=%u actorOpenMW=%u actorWalkScale=%.4f actorRunScale=%.4f actorWalkDesired=%.4f actorRunDesired=%.4f actorSyncAnim=%u actorRootMotionScale=%u actorAutoJump=%u actorJumpScale=%.4f actorJumpCap=%.4f creatureSpeed=%u wolfSpeed=%u deerSpeed=%u horseSpeed=%u debugConfig=%u debugHooks=%u debugAuto=%u debugAdjust=%u debugCmdReg=%u debugCmdCalls=%u",
         g_iniPath,
         g_config.realLifeSpeed ? 1u : 0u,
         g_config.playerAutoSpeed ? 1u : 0u,
@@ -180,6 +186,10 @@ void logConfig()
         g_config.actorAutoJump ? 1u : 0u,
         g_config.actorJumpHeightScale,
         g_config.actorJumpImpulseCap,
+        g_config.creatureSpeedEnabled ? 1u : 0u,
+        g_config.wolfSpeedAffectsMovement ? 1u : 0u,
+        g_config.deerSpeedAffectsMovement ? 1u : 0u,
+        g_config.horseSpeedAffectsMovement ? 1u : 0u,
         g_config.debugLogConfig ? 1u : 0u,
         g_config.debugLogHooks ? 1u : 0u,
         g_config.debugLogAutoSources ? 1u : 0u,
@@ -230,6 +240,10 @@ bool initializeRuntimeConfig(const obse::OBSEInterface* obse)
     g_config.actorAutoJump = readBool("Actors", "bAutoJump", g_config.actorAutoJump);
     g_config.actorJumpHeightScale = readFloat("Actors", "fJumpHeightScale", g_config.actorJumpHeightScale);
     g_config.actorJumpImpulseCap = readFloat("Actors", "fJumpImpulseCap", g_config.actorJumpImpulseCap);
+    g_config.creatureSpeedEnabled = readBool("Creatures", "bEnableCreatureSpeed", g_config.creatureSpeedEnabled);
+    g_config.wolfSpeedAffectsMovement = readBool("Creatures", "bWolfSpeedAffectsMovement", g_config.wolfSpeedAffectsMovement);
+    g_config.deerSpeedAffectsMovement = readBool("Creatures", "bDeerSpeedAffectsMovement", g_config.deerSpeedAffectsMovement);
+    g_config.horseSpeedAffectsMovement = readBool("Creatures", "bHorseSpeedAffectsMovement", g_config.horseSpeedAffectsMovement);
     g_config.debugLog = readBool("Debug", "bLog", g_config.debugLog);
     g_config.debugLogConfig = readBool("Debug", "bLogConfig", g_config.debugLogConfig);
     g_config.debugLogHooks = readBool("Debug", "bLogHooks", g_config.debugLogHooks);
